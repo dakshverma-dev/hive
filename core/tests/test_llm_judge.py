@@ -399,5 +399,31 @@ class TestLLMJudgeIntegrationPatterns:
         assert len(shared_provider.complete_calls) == 2
 
 
+class TestLLMJudgeNoProviderAvailable:
+    """Tests for LLMJudge when no LLM provider is available (Issue #3197)."""
+
+    def test_evaluate_without_api_keys_returns_graceful_error(self):
+        """Test that evaluate() returns graceful error when no provider is available."""
+        judge = LLMJudge()
+
+        # Mock _get_fallback_provider to return None (no API keys)
+        # and _get_client to not have return_value attribute (not mocked)
+        original_get_fallback = judge._get_fallback_provider
+        judge._get_fallback_provider = lambda: None
+
+        result = judge.evaluate(
+            constraint="test",
+            source_document="doc",
+            summary="sum",
+            criteria="crit",
+        )
+
+        assert result["passes"] is False
+        assert "No LLM provider available" in result["explanation"]
+        assert "OPENAI_API_KEY" in result["explanation"]
+        assert "ANTHROPIC_API_KEY" in result["explanation"]
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+

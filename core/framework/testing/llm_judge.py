@@ -80,8 +80,8 @@ Respond with JSON: {{"passes": true/false, "explanation": "..."}}"""
             # 1. Use injected provider
             if self._provider:
                 active_provider = self._provider
-            # 2. Check if _get_client was MOCKED (legacy tests) or use Agnostic Fallback
-            elif hasattr(self._get_client, "return_value") or not self._get_fallback_provider():
+            # 2. Check if _get_client was MOCKED (legacy tests)
+            elif hasattr(self._get_client, "return_value"):
                 client = self._get_client()
                 response = client.messages.create(
                     model="claude-haiku-4-5-20251001",
@@ -89,8 +89,15 @@ Respond with JSON: {{"passes": true/false, "explanation": "..."}}"""
                     messages=[{"role": "user", "content": prompt}],
                 )
                 return self._parse_json_result(response.content[0].text.strip())
+            # 3. Try to get a fallback provider (OpenAI or Anthropic)
             else:
                 active_provider = self._get_fallback_provider()
+                # 3a. No provider available - return graceful error
+                if active_provider is None:
+                    return {
+                        "passes": False,
+                        "explanation": "No LLM provider available. Set OPENAI_API_KEY or ANTHROPIC_API_KEY environment variable.",
+                    }
 
             response = active_provider.complete(
                 messages=[{"role": "user", "content": prompt}],
